@@ -33,3 +33,6 @@
 
 // 로그 카테고리 추가.
 DECLARE_LOG_CATEGORY_EXTERN(LogABNetwork, Log, All);
+
+// 로그 카테고리 추가.
+DECLARE_LOG_CATEGORY_EXTERN(LogABTeleport, Log, All);
