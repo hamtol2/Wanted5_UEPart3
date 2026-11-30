@@ -20,8 +20,11 @@
 #include "Interface/ABGameInterface.h"
 #include <ArenaBattle.h>
 #include <Physics/ABCollision.h>
+#include "ABCharacterMovementComponent.h"
 
-AABCharacterPlayer::AABCharacterPlayer()
+AABCharacterPlayer::AABCharacterPlayer(
+	const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UABCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
 	// Camera
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -725,4 +728,12 @@ void AABCharacterPlayer::SetupHUDWidget(UABHUDWidget* InHUDWidget)
 void AABCharacterPlayer::Teleport()
 {
 	AB_LOG(LogABTeleport, Log, TEXT("%s"), TEXT("Begin"));
+
+	UABCharacterMovementComponent* ABMovement
+		= Cast<UABCharacterMovementComponent>(GetCharacterMovement());
+
+	if (ABMovement)
+	{
+		ABMovement->SetTeleportCommand();
+	}
 }
