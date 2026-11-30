@@ -6,6 +6,41 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "ABCharacterMovementComponent.generated.h"
 
+class FABNetworkPredictionData_Client_Character
+	: public FNetworkPredictionData_Client_Character
+{
+	// 편의 목적으로 부모를 가리키는 키워드 재정의.
+	using Super = FNetworkPredictionData_Client_Character;
+
+public:
+	FABNetworkPredictionData_Client_Character(
+		const UCharacterMovementComponent& ClientMovement
+	);
+
+	virtual FSavedMovePtr AllocateNewMove() override;
+};
+
+class FABSavedMove_Character : public FSavedMove_Character
+{
+	using Super = FSavedMove_Character;
+
+public:
+	// 재사용을 위해 속성 초기화할 때 사용.
+	virtual void Clear() override;
+
+	virtual void SetInitialPosition(ACharacter* Chracter) override;
+
+	virtual uint8 GetCompressedFlags() const override;
+ 
+	// 필요한 속성 추가.
+	// 텔레포트 입력이 눌렸는지 확인하는 플래그.
+	// 입력이 전달되면 true로 설정.
+	uint8 bPressedTeleport : 1;
+
+	// 텔레포트가 수행 중인지 확인하는 플래그.
+	uint8 bDidTeleport : 1;
+};
+
 /**
  * 
  */
@@ -28,6 +63,10 @@ protected:
 		float DeltaSeconds, 
 		const FVector& OldLocation, 
 		const FVector& OldVelocity) override;
+
+	virtual class FNetworkPredictionData_Client* GetPredictionData_Client() const override;
+
+	virtual void UpdateFromCompressedFlags(uint8 Flags) override;
 
 public:
 	// 텔레포트 입력이 눌렸는지 확인하는 플래그.

@@ -86,3 +86,87 @@ void UABCharacterMovementComponent::OnMovementUpdated(
 		bPressedTeleport = false;
 	}
 }
+
+FNetworkPredictionData_Client* UABCharacterMovementComponent::GetPredictionData_Client() const
+{
+	if (ClientPredictionData == nullptr)
+	{
+		UABCharacterMovementComponent* MutableThis 
+			= const_cast<UABCharacterMovementComponent*>(this);
+		MutableThis->ClientPredictionData 
+			= new FABNetworkPredictionData_Client_Character(*this);
+	}
+
+	return ClientPredictionData;
+}
+
+void UABCharacterMovementComponent::UpdateFromCompressedFlags(uint8 Flags)
+{
+	Super::UpdateFromCompressedFlags(Flags);
+
+	// 클라이언트가 압축(인코딩)해서 보낸 플래그를 복원.
+	bPressedTeleport = (Flags & FSavedMove_Character::FLAG_Custom_0) != 0;
+	bDidTeleport = (Flags & FSavedMove_Character::FLAG_Custom_1) != 0;
+
+	// 두 조건을 확인해서 텔레포트 기능 수행.
+	if (CharacterOwner && CharacterOwner->GetLocalRole() == ROLE_Authority)
+	{
+		// 텔레포트 입력이 눌렸는데 텔레포트 중이 아닌 경우, 텔레포트 처리.
+		if (bPressedTeleport && !bDidTeleport)
+		{
+			// 서버에서 로그 출력.
+			AB_SUBLOG(LogABTeleport, Log, TEXT("%s"), TEXT("Teleport Begin"));
+
+			// 텔레포트 실행.
+			ABTeleport();
+		}
+	}
+}
+
+FABNetworkPredictionData_Client_Character::FABNetworkPredictionData_Client_Character(const UCharacterMovementComponent& ClientMovement)
+	: Super(ClientMovement)
+{
+}
+
+FSavedMovePtr FABNetworkPredictionData_Client_Character::AllocateNewMove()
+{
+	return FSavedMovePtr(new FABSavedMove_Character());
+}
+
+void FABSavedMove_Character::Clear()
+{
+	Super::Clear();
+
+	bPressedTeleport = false;
+	bDidTeleport = false;
+}
+
+void FABSavedMove_Character::SetInitialPosition(ACharacter* Chracter)
+{
+	Super::SetInitialPosition(Chracter);
+
+	UABCharacterMovementComponent* ABMovement
+		= Cast<UABCharacterMovementComponent>(Chracter->GetCharacterMovement());
+
+	if (ABMovement)
+	{
+		bPressedTeleport = ABMovement->bPressedTeleport;
+		bDidTeleport = ABMovement->bDidTeleport;
+	}
+}
+
+uint8 FABSavedMove_Character::GetCompressedFlags() const
+{
+	uint8 Result = Super::GetCompressedFlags();
+	if (bPressedTeleport)
+	{
+		Result |= FLAG_Custom_0;
+	}
+
+	if (bDidTeleport)
+	{
+		Result |= FLAG_Custom_1;
+	}
+
+	return Result;
+}
