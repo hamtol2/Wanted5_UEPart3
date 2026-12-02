@@ -26,6 +26,9 @@ protected:
 	virtual void OnRep_Owner() override;
 	virtual void PostNetInit() override;
 
+	// 플레이어 스테이트가 클라이언트에 동기화될 때 호출되는 콜백 함수.
+	virtual void OnRep_PlayerState() override;
+
 	virtual void GetLifetimeReplicatedProps(
 		TArray<FLifetimeProperty>& OutLifetimeProps
 	) const override;

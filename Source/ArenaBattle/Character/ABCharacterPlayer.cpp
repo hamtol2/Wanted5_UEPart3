@@ -128,43 +128,11 @@ void AABCharacterPlayer::SetDead()
 
 void AABCharacterPlayer::PossessedBy(AController* NewController)
 {
-	AB_LOG(LogABNetwork, Log, TEXT("%s"), TEXT("Begin"));
-
-	// PossessedBy 호출 전에 소유 확인.
-	AActor* OwnerActor = GetOwner();
-	if (OwnerActor)
-	{
-		AB_LOG(
-			LogABNetwork,
-			Log,
-			TEXT("Owner: %s"),
-			*OwnerActor->GetName()
-		);
-	}
-	else
-	{
-		AB_LOG(LogABNetwork, Log, TEXT("%s"), TEXT("No Owner"));
-	}
-
 	Super::PossessedBy(NewController);
 
-	// PossessedBy 호출 후에 소유 확인.
-	OwnerActor = GetOwner();
-	if (OwnerActor)
-	{
-		AB_LOG(
-			LogABNetwork,
-			Log,
-			TEXT("Owner: %s"),
-			*OwnerActor->GetName()
-		);
-	}
-	else
-	{
-		AB_LOG(LogABNetwork, Log, TEXT("%s"), TEXT("No Owner"));
-	}
-
-	AB_LOG(LogABNetwork, Log, TEXT("%s"), TEXT("End"));
+	// 서버의 경우에는 OnRep_PlayerState 함수가 호출되지 않기 때문에
+	// PlayerState가 설정되는 시점인 빙의 시점에 함수 호출.
+	UpdateMeshFromPlayerState();
 }
 
 void AABCharacterPlayer::OnRep_Owner()
@@ -199,6 +167,14 @@ void AABCharacterPlayer::PostNetInit()
 	Super::PostNetInit();
 
 	AB_LOG(LogABNetwork, Log, TEXT("%s"), TEXT("End"));
+}
+
+void AABCharacterPlayer::OnRep_PlayerState()
+{
+	Super::OnRep_PlayerState();
+
+	// 메시 설정 함수 호출.
+	UpdateMeshFromPlayerState();
 }
 
 void AABCharacterPlayer::GetLifetimeReplicatedProps(
