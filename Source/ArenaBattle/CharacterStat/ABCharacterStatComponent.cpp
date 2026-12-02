@@ -16,20 +16,25 @@ UABCharacterStatComponent::UABCharacterStatComponent()
 	bWantsInitializeComponent = true;
 
 	// 리플리케이션 설정.
-	SetIsReplicated(true);
+	//SetIsReplicated(true);
 }
 
 void UABCharacterStatComponent::InitializeComponent()
 {
 	Super::InitializeComponent();
 
-	SetLevelStat(CurrentLevel);
-	//SetHp(BaseStat.MaxHp);
-	MaxHp = BaseStat.MaxHp;
-	SetHp(MaxHp);
+	//SetLevelStat(CurrentLevel);
+	////SetHp(BaseStat.MaxHp);
+	//MaxHp = BaseStat.MaxHp;
+	//SetHp(MaxHp);
+
+	ResetStat();
 
 	// 스탯 변경 델리게이트에 함수 등록.
 	OnStatChanged.AddUObject(this, &UABCharacterStatComponent::SetNewMaxHp);
+
+	// 리플리케이션 설정.
+	SetIsReplicated(true);
 }
 
 void UABCharacterStatComponent::BeginPlay()
@@ -61,7 +66,12 @@ void UABCharacterStatComponent::GetLifetimeReplicatedProps(
 
 void UABCharacterStatComponent::SetLevelStat(int32 InNewLevel)
 {
-	CurrentLevel = FMath::Clamp(InNewLevel, 1, UABGameSingleton::Get().CharacterMaxLevel);
+	CurrentLevel = FMath::Clamp(
+		InNewLevel, 
+		1, 
+		UABGameSingleton::Get().CharacterMaxLevel
+	);
+
 	SetBaseStat(UABGameSingleton::Get().GetCharacterStat(CurrentLevel));
 	check(BaseStat.MaxHp > 0.0f);
 }
@@ -138,4 +148,16 @@ void UABCharacterStatComponent::OnRep_ModifierStat()
 
 	// 스탯 변경 이벤트 발행.
 	OnStatChanged.Broadcast(BaseStat, ModifierStat);
+}
+
+void UABCharacterStatComponent::ResetStat()
+{
+	// CurrentLevel에 있는 값 가져오기.
+	SetLevelStat(CurrentLevel);
+
+	// 최대 체력 값 복구.
+	MaxHp = BaseStat.MaxHp;
+
+	// 현재 체력을 최대 체력 값으로 채움.
+	SetHp(MaxHp);
 }

@@ -14,6 +14,7 @@
 #include <Net/UnrealNetwork.h>
 #include <GameFramework/GameStateBase.h>
 #include <EngineUtils.h>
+#include <Components/WidgetComponent.h>
 
 #include "UI/ABHUDWidget.h"
 #include "CharacterStat/ABCharacterStatComponent.h"
@@ -107,11 +108,20 @@ void AABCharacterPlayer::SetDead()
 {
 	Super::SetDead();
 
-	APlayerController* PlayerController = Cast<APlayerController>(GetController());
-	if (PlayerController)
-	{
-		DisableInput(PlayerController);
-	}
+	// 5초 후에 설정이 복원되도록 타이머 설정.
+	GetWorld()->GetTimerManager().SetTimer(
+		DeadTimerHandle,
+		this,
+		&AABCharacterPlayer::ResetPlayer,
+		5.0f,
+		false
+	);
+
+	//APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	//if (PlayerController)
+	//{
+	//	DisableInput(PlayerController);
+	//}
 }
 
 void AABCharacterPlayer::PossessedBy(AController* NewController)
@@ -765,6 +775,30 @@ void AABCharacterPlayer::ResetPlayer()
 	}
 
 	// 데이터 초기화(스탯 초기화).
+	Stat->SetLevelStat(1);
+	Stat->ResetStat();
+
+	// 캐릭터 죽었을 때 껐던 시스템 복구.
+	GetCharacterMovement()->SetMovementMode(EMovementMode::MOVE_Walking);
+	SetActorEnableCollision(true);
+	HpBar->SetHiddenInGame(false);
+
+	// 캐릭터 위치 이동 처리 - 서버에서만 처리.
+	if (HasAuthority())
+	{
+		auto* ABGameMode = GetWorld()->GetAuthGameMode<IABGameInterface>();
+		if (ABGameMode)
+		{
+			// 이동할 새로운 위치 얻기.
+			FTransform NewTransform = ABGameMode->GetRandomStartTransform();
+
+			// 이동 처리.
+			TeleportTo(
+				NewTransform.GetLocation(),
+				NewTransform.GetRotation().Rotator()
+			);
+		}
+	}
 }
 
 void AABCharacterPlayer::ResetAttack()
