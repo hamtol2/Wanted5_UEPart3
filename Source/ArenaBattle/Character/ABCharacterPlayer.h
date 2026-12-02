@@ -11,7 +11,7 @@
 /**
  * 
  */
-UCLASS()
+UCLASS(config = ArenaBattle)
 class ARENABATTLE_API AABCharacterPlayer : public AABCharacterBase, public IABCharacterHUDInterface
 {
 	GENERATED_BODY()
@@ -170,4 +170,10 @@ public:
 	// 리스폰 시 사용할 타이머 핸들.
 	FTimerHandle AttackTimerHandle;
 	FTimerHandle DeadTimerHandle;
+
+	UPROPERTY(config)
+	TArray<FSoftObjectPath> PlayerMeshes;
+
+	// 플레이어 스테이트로부터 메시 정보를 업데이트하는 함수.
+	void UpdateMeshFromPlayerState();
 };

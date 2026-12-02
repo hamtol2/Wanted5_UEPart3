@@ -15,6 +15,8 @@
 #include <GameFramework/GameStateBase.h>
 #include <EngineUtils.h>
 #include <Components/WidgetComponent.h>
+#include <GameFramework/PlayerState.h>
+#include <Engine/AssetManager.h>
 
 #include "UI/ABHUDWidget.h"
 #include "CharacterStat/ABCharacterStatComponent.h"
@@ -808,4 +810,23 @@ void AABCharacterPlayer::ResetAttack()
 	GetCharacterMovement()->SetMovementMode(
 		EMovementMode::MOVE_Walking
 	);
+}
+
+void AABCharacterPlayer::UpdateMeshFromPlayerState()
+{
+	// 플레이어가 사용할 메시의 인덱스 얻기.
+	// -> PlayerId 값 활용해보기. PlayerId는 PlayerState가 관리.
+	int32 MeshIndex
+		= GetPlayerState()->GetPlayerId() % PlayerMeshes.Num();
+	
+	// 인덱스를 배열 범위 안으로 고정.
+	MeshIndex = FMath::Clamp(MeshIndex, 0, PlayerMeshes.Num() - 1);
+
+	MeshHandle = UAssetManager::Get().GetStreamableManager().RequestAsyncLoad(
+			PlayerMeshes[MeshIndex],
+			FStreamableDelegate::CreateUObject(
+				this,
+				&AABCharacterBase::MeshLoadCompleted
+			)
+		);
 }
