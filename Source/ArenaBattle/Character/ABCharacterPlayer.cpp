@@ -197,6 +197,33 @@ void AABCharacterPlayer::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(AABCharacterPlayer, bCanAttack);
 }
 
+float AABCharacterPlayer::TakeDamage(
+	float DamageAmount, 
+	FDamageEvent const& DamageEvent, 
+	AController* EventInstigator, 
+	AActor* DamageCauser)
+{
+	const float ActualDamage = Super::TakeDamage(
+		DamageAmount,
+		DamageEvent,
+		EventInstigator,
+		DamageCauser
+	);
+
+	// 이 캐릭터가 죽으면 게임 모드에 알리기 (점수 처리를 위해).
+	if (Stat->GetCurrentHp() <= 0.0f)
+	{
+		// 게임 모드에 접근 후 인터페이스로 변환.
+		auto* ABGameMode = GetWorld()->GetAuthGameMode<IABGameInterface>();
+		if (ABGameMode)
+		{
+			ABGameMode->OnPlayerKilled(EventInstigator, GetController(), this);
+		}
+	}
+
+	return ActualDamage;
+}
+
 void AABCharacterPlayer::SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -212,9 +239,9 @@ void AABCharacterPlayer::SetupPlayerInputComponent(class UInputComponent* Player
 	EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Triggered, this, &AABCharacterPlayer::Attack);
 
 	EnhancedInputComponent->BindAction(
-		TeleportAction, 
-		ETriggerEvent::Triggered, 
-		this, 
+		TeleportAction,
+		ETriggerEvent::Triggered,
+		this,
 		&AABCharacterPlayer::Teleport
 	);
 }
@@ -346,20 +373,12 @@ void AABCharacterPlayer::Attack()
 		GetCharacterMovement()->SetMovementMode(EMovementMode::MOVE_None);
 
 		// 공격 종료를 위한 타이머 설정.
-		FTimerHandle Handle;
 		GetWorld()->GetTimerManager().SetTimer(
-			Handle,
-			FTimerDelegate::CreateLambda([&]()
-				{
-					// 공격 상태 해제 처리.
-					bCanAttack = true;
-
-					// 이동 모드 복구.
-					GetCharacterMovement()->SetMovementMode(
-						EMovementMode::MOVE_Walking
-					);
-				}
-			), AttackTime, false
+			AttackTimerHandle,
+			this,
+			&AABCharacterPlayer::ResetAttack, 
+			AttackTime,
+			false
 		);
 
 		// 애니메이션 재생.
@@ -488,13 +507,13 @@ void AABCharacterPlayer::DrawDebugAttackRange(
 	//FColor DrawColor = HitDetected ? FColor::Green : FColor::Red;
 
 	DrawDebugCapsule(
-		GetWorld(), 
-		CapsuleOrigin, 
-		CapsuleHalfHeight, 
-		AttackRadius, 
-		FRotationMatrix::MakeFromZ(Forward).ToQuat(), 
-		DrawColor, 
-		false, 
+		GetWorld(),
+		CapsuleOrigin,
+		CapsuleHalfHeight,
+		AttackRadius,
+		FRotationMatrix::MakeFromZ(Forward).ToQuat(),
+		DrawColor,
+		false,
 		5.0f
 	);
 #endif
@@ -583,7 +602,7 @@ bool AABCharacterPlayer::ServerRPCNotifyHit_Validate(
 
 void AABCharacterPlayer::ServerRPCNotifyMiss_Implementation(
 	FVector_NetQuantize TraceStart,
-	FVector_NetQuantize TraceEnd, 
+	FVector_NetQuantize TraceEnd,
 	FVector_NetQuantizeNormal TraceDir,
 	float HitCheckTime)
 {
@@ -597,9 +616,9 @@ void AABCharacterPlayer::ServerRPCNotifyMiss_Implementation(
 }
 
 bool AABCharacterPlayer::ServerRPCNotifyMiss_Validate(
-	FVector_NetQuantize TraceStart, 
-	FVector_NetQuantize TraceEnd, 
-	FVector_NetQuantizeNormal TraceDir, 
+	FVector_NetQuantize TraceStart,
+	FVector_NetQuantize TraceEnd,
+	FVector_NetQuantizeNormal TraceDir,
 	float HitCheckTime)
 {
 	// 공격을 처음했을 때는 패스.
@@ -662,15 +681,12 @@ void AABCharacterPlayer::ServerRPCAttack_Implementation(float AttackStartTime)
 	LastAttackStartTime = AttackStartTime;
 
 	// 타이머 설정.
-	FTimerHandle Handle;
 	GetWorld()->GetTimerManager().SetTimer(
-		Handle,
-		FTimerDelegate::CreateLambda([&]()
-			{
-				bCanAttack = true;
-				OnRep_CanAttack();
-			}
-		), AttackTime - AttackTimeDifference, false
+		AttackTimerHandle, 
+		this,
+		&AABCharacterPlayer::ResetAttack,
+		AttackTime - AttackTimeDifference, 
+		false
 	);
 
 	// 서버에서도 애니메이션 재생.
@@ -681,7 +697,7 @@ void AABCharacterPlayer::ServerRPCAttack_Implementation(float AttackStartTime)
 
 	// 클라이언트 RPC.
 	// Range-Based Loop 활용.
-	for (APlayerController* PlayerController 
+	for (APlayerController* PlayerController
 		: TActorRange<APlayerController>(GetWorld()))
 	{
 		// 공격 명령을 보낸 클라이언트 캐릭터에 대응되는 서버 측 액터 제외.
@@ -736,4 +752,26 @@ void AABCharacterPlayer::Teleport()
 	{
 		ABMovement->SetTeleportCommand();
 	}
+}
+
+void AABCharacterPlayer::ResetPlayer()
+{
+	// 애니메이션 정리.
+	auto* AnimInstance = GetMesh()->GetAnimInstance();
+	if (AnimInstance)
+	{
+		// 재생 중인(죽음 애니메이션 재생 중일 것) 애님 몽타주 재생 중지.
+		AnimInstance->StopAllMontages(0.0f);
+	}
+
+	// 데이터 초기화(스탯 초기화).
+}
+
+void AABCharacterPlayer::ResetAttack()
+{
+	// 공격 상태 리셋.
+	bCanAttack = true;
+	GetCharacterMovement()->SetMovementMode(
+		EMovementMode::MOVE_Walking
+	);
 }
