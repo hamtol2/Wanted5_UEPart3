@@ -53,7 +53,26 @@ void AABGameMode::OnPlayerKilled(
 	AController* KilledPlayer, 
 	APawn* KilledPawn)
 {
+	// 로그 출력.
+	AB_LOG(LogABNetwork, Log, TEXT("%s"), TEXT("Begin"));
 
+	// 점수 획득 처리.
+	APlayerState* KillerPlayerState = Killer->PlayerState;
+	if (KillerPlayerState)
+	{
+		// 이게 OOP가 공격 받는 이유 중 하나.
+		KillerPlayerState->SetScore(KillerPlayerState->GetScore() + 1);
+
+		// 목표 킬(점수) 수.
+		static int32 TargetScore = 3;
+
+		// 목표 점수에 도달했으면.
+		if (KillerPlayerState->GetScore() >= TargetScore)
+		{
+			// 경기 종료 처리.
+			FinishMatch();
+		}
+	}
 }
 
 void AABGameMode::PreLogin(

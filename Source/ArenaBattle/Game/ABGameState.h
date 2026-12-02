@@ -26,7 +26,7 @@ public:
 	int32 RemainingTime;
 
 	// 플레이 시간.
-	int32 MatchPlayTime = 20;
+	int32 MatchPlayTime = 2000;
 
 	// 게임이 종료되면 결과를 보여주기 전까지 잠깐 대기할 시간.
 	int32 ShowResultWaitingTime = 5;
